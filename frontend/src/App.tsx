@@ -5,7 +5,12 @@ import {
   getProducts,
   login,
   type Product,
-} from './api';
+} from '@/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AppHeader } from '@/components/app-header';
+import { LoginForm } from '@/components/login-form';
+import { ProductForm } from '@/components/product-form';
+import { ProductList } from '@/components/product-list';
 
 const TOKEN_KEY = 'products_api_token';
 
@@ -30,7 +35,7 @@ export default function App() {
 
   useEffect(() => {
     if (token) {
-      loadProducts(token, colourFilter);
+      void loadProducts(token, colourFilter);
     }
   }, [token]);
 
@@ -66,6 +71,7 @@ export default function App() {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setProducts([]);
+    setError(null);
   }
 
   async function handleCreateProduct(event: React.FormEvent) {
@@ -98,118 +104,56 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header>
-        <h1>Products Catalogue</h1>
-        <p className="health">API health: <strong>{healthStatus}</strong></p>
-      </header>
-
-      {error && <div className="error">{error}</div>}
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,oklch(0.97_0.02_264),var(--background))]">
+      <AppHeader
+        healthStatus={healthStatus}
+        isAuthenticated={!!token}
+        onSignOut={handleLogout}
+      />
 
       {!token ? (
-        <section className="card">
-          <h2>Sign in</h2>
-          <form onSubmit={handleLogin}>
-            <label>
-              Username
-              <input value={username} onChange={(e) => setUsername(e.target.value)} required />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </label>
-            <button type="submit" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
-          <p className="hint">Demo users: admin / Admin123! or demo / Demo123!</p>
-        </section>
+        <LoginForm
+          username={username}
+          password={password}
+          loading={loading}
+          error={error}
+          onUsernameChange={setUsername}
+          onPasswordChange={setPassword}
+          onSubmit={handleLogin}
+        />
       ) : (
-        <>
-          <div className="toolbar">
-            <button type="button" onClick={handleLogout}>Sign out</button>
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+            <ProductForm
+              name={name}
+              colour={colour}
+              price={price}
+              loading={loading}
+              onNameChange={setName}
+              onColourChange={setColour}
+              onPriceChange={setPrice}
+              onSubmit={handleCreateProduct}
+            />
+            <ProductList
+              products={products}
+              colourFilter={colourFilter}
+              loading={loading}
+              onColourFilterChange={setColourFilter}
+              onApplyFilter={handleFilter}
+              onClearFilter={() => {
+                setColourFilter('');
+                if (token) void loadProducts(token, '');
+              }}
+              onRefresh={() => token && void loadProducts(token, colourFilter)}
+            />
           </div>
-
-          <section className="card">
-            <h2>Create product</h2>
-            <form onSubmit={handleCreateProduct}>
-              <label>
-                Name
-                <input value={name} onChange={(e) => setName(e.target.value)} required />
-              </label>
-              <label>
-                Colour
-                <input value={colour} onChange={(e) => setColour(e.target.value)} required />
-              </label>
-              <label>
-                Price
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                />
-              </label>
-              <button type="submit" disabled={loading}>Create</button>
-            </form>
-          </section>
-
-          <section className="card">
-            <h2>Products</h2>
-            <form className="filter" onSubmit={handleFilter}>
-              <label>
-                Filter by colour
-                <input
-                  value={colourFilter}
-                  onChange={(e) => setColourFilter(e.target.value)}
-                  placeholder="e.g. Red"
-                />
-              </label>
-              <button type="submit" disabled={loading}>Apply filter</button>
-              <button
-                type="button"
-                onClick={() => {
-                  setColourFilter('');
-                  if (token) loadProducts(token, '');
-                }}
-              >
-                Clear
-              </button>
-            </form>
-
-            {loading && <p>Loading...</p>}
-            {!loading && products.length === 0 && <p>No products found.</p>}
-            {!loading && products.length > 0 && (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Colour</th>
-                    <th>Price</th>
-                    <th>Created (UTC)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map((product) => (
-                    <tr key={product.id}>
-                      <td>{product.name}</td>
-                      <td>{product.colour}</td>
-                      <td>£{product.price.toFixed(2)}</td>
-                      <td>{new Date(product.createdAtUtc).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </>
+        </main>
       )}
     </div>
   );
